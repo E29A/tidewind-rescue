@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tidewind Rescue — Island Rescue Flights</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #0b1622;
+    font-family: "Segoe UI", system-ui, sans-serif; color: #eef4fb; }
+  #game-canvas { position: fixed; inset: 0; display: block; }
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
+  #topbar { position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; }
+  .tb { background: rgba(8, 18, 30, 0.72); border: 1px solid rgba(125, 211, 252, 0.45);
+    border-radius: 8px; padding: 6px 12px; font-family: monospace; font-size: 20px;
+    color: #fff; text-align: center; min-width: 92px; }
+  .tb .lbl { display: block; font-size: 10px; letter-spacing: 2px; color: #7dd3fc; }
+  .tb .unit { font-size: 11px; color: #9db8cc; margin-left: 2px; }
+  #compass { position: absolute; top: 62px; left: 50%; transform: translateX(-50%);
+    border-radius: 6px; overflow: hidden; border: 1px solid rgba(125,211,252,0.35); }
+  #mission-box { position: absolute; top: 104px; left: 10px; max-width: 300px;
+    background: rgba(8, 18, 30, 0.72); border: 1px solid rgba(255, 209, 102, 0.5);
+    border-radius: 8px; padding: 8px 12px; }
+  #mission-name { font-weight: 700; font-size: 15px; color: #ffd166; }
+  #mission-rings, #mission-time { font-family: monospace; font-size: 13px; color: #dbeafe; }
+  #gauges { position: absolute; top: 10px; right: 10px; width: 170px;
+    background: rgba(8, 18, 30, 0.72); border-radius: 8px; padding: 8px 10px;
+    border: 1px solid rgba(125, 211, 252, 0.35); }
+  .gauge { margin: 4px 0; font-family: monospace; font-size: 11px; }
+  .gauge .lbl { color: #7dd3fc; letter-spacing: 1px; }
+  .bar { height: 10px; background: #1e293b; border-radius: 5px; overflow: hidden; margin-top: 2px; }
+  .bar div { height: 100%; width: 100%; }
+  #minimap { position: absolute; right: 10px; top: 108px; border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.35); }
+  #instruments { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    border-radius: 10px; border: 1px solid rgba(125, 211, 252, 0.4); }
+  #banner { position: absolute; top: 110px; left: 50%; transform: translateX(-50%);
+    background: rgba(8, 18, 30, 0.8); border: 1px solid #ffd166; color: #ffe9a8;
+    padding: 8px 18px; border-radius: 20px; font-size: 15px; font-weight: 600;
+    opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+  #warn { position: absolute; bottom: 140px; left: 50%; transform: translateX(-50%);
+    color: #ff5a3c; font-family: monospace; font-weight: 800; font-size: 20px;
+    letter-spacing: 3px; text-shadow: 0 0 12px rgba(255, 60, 30, 0.8); opacity: 0; }
+  /* ---------- Menu / results ---------- */
+  .overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
+    justify-content: center; background: linear-gradient(180deg, rgba(10, 22, 38, 0.55), rgba(10, 22, 38, 0.82)); }
+  .panel { width: min(880px, 94vw); max-height: 94vh; overflow-y: auto; background: rgba(10, 24, 40, 0.92);
+    border: 1px solid rgba(255, 209, 102, 0.55); border-radius: 16px; padding: 22px 28px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+  .panel h1 { margin: 0; font-size: 44px; letter-spacing: 1px; color: #ffd166; }
+  .panel h1 span { color: #7dd3fc; }
+  .panel h2 { margin: 18px 0 8px; font-size: 15px; letter-spacing: 2px; color: #7dd3fc; text-transform: uppercase; }
+  .panel p { color: #cbd5e1; line-height: 1.5; margin: 6px 0; }
+  .cards { display: flex; gap: 10px; flex-wrap: wrap; }
+  .card { flex: 1 1 150px; background: #13293f; border: 2px solid #274b66; border-radius: 12px;
+    padding: 12px; cursor: pointer; text-align: left; color: #eef4fb; }
+  .card:hover { border-color: #7dd3fc; }
+  .card.sel { border-color: #ffd166; background: #1d3a52; }
+  .card b { display: block; font-size: 16px; color: #ffd166; }
+  .card small { color: #9db8cc; line-height: 1.4; display: block; margin-top: 4px; }
+  .card .best { color: #7dd3fc; font-family: monospace; font-size: 12px; margin-top: 6px; display: block; }
+  .big-btn { display: block; width: 100%; margin-top: 20px; padding: 14px; font-size: 20px; font-weight: 800;
+    letter-spacing: 2px; color: #0b1622; background: #ffd166; border: none; border-radius: 12px; cursor: pointer; }
+  .big-btn:hover { background: #ffe08a; }
+  .keys { font-family: monospace; font-size: 13px; color: #cbd5e1; background: #0f2233;
+    border-radius: 8px; padding: 10px 14px; line-height: 1.9; }
+  .keys b { color: #7dd3fc; }
+  #results { display: none; }
+  #results h1 { font-size: 34px; }
+  #result-lines { font-family: monospace; font-size: 15px; line-height: 1.9; color: #e2e8f0; }
+  #error-box { position: fixed; bottom: 8px; left: 8px; z-index: 50; color: #ff8080;
+    font-family: monospace; font-size: 12px; max-width: 60vw; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>TIDEWIND <span>RESCUE</span></h1>
+    <p>Island rescue flights at dawn. Fly rings over the coast, thread the canyon,
+      land the short strips — and bring the stranded hiker home. Three aircraft,
+      five missions, one archipelago, no network needed.</p>
+
+    <h2>1 · Choose your aircraft</h2>
+    <div class="cards" id="aircraft-cards"></div>
+
+    <h2>2 · Choose your mission</h2>
+    <div class="cards" id="mission-cards"></div>
+
+    <h2>Controls</h2>
+    <div class="keys">
+      <b>↑ / ↓</b> pitch &nbsp;·&nbsp; <b>← / →</b> bank &amp; turn &nbsp;·&nbsp; <b>W / S</b> throttle up / down<br>
+      <b>A / D</b> help the turn &nbsp;·&nbsp; <b>Mouse (hold)</b> steer &nbsp;·&nbsp; <b>Space</b> brake<br>
+      <b>C</b> camera (chase / cockpit / nose) &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>R</b> restart &nbsp;·&nbsp; <b>M</b> menu &nbsp;·&nbsp; <b>1–5</b> pick mission
+    </div>
+
+    <button class="big-btn" id="fly-btn">FLY THE SORTIE</button>
+    <p style="font-size:12px; color:#7d93a8;">Best scores are kept on this machine only. Watch your fuel — a rescue with
+      empty tanks ends in the sea. Rings pay combos: chain them within 12 seconds.</p>
+  </div>
+</div>
+
+<div id="results" class="overlay">
+  <div class="panel">
+    <h1 id="result-title">Sortie complete</h1>
+    <div id="result-lines"></div>
+    <button class="big-btn" id="again-btn">FLY AGAIN</button>
+    <button class="big-btn" id="menu-btn" style="background:#7dd3fc; margin-top:10px;">CHANGE MISSION</button>
+  </div>
+</div>
+
+<div id="error-box"></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
